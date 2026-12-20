@@ -325,7 +325,7 @@
       ${plan.changes.length ? `<h3>${plural(plan.changes.length, "change")}</h3><div class="scroll" tabindex="0">
       <table><thead><tr><th>Row</th><th>Column</th><th>Before</th><th>After</th><th>Rule</th></tr></thead>
       <tbody id="changes"></tbody></table></div><button id="more" class="text">Show more</button>` : "<p>No changes selected. You can still download a CSV copy.</p>"}
-      <div class="actions"><button id="back">Back to plan</button><button id="save" class="primary" ${n ? "" : "disabled"}>${icon("download")} Download CSV</button></div>`, true);
+      <div class="actions"><button id="back">Back to plan</button><button id="afterJson" ${n ? "" : "disabled"}>Updated report (JSON)</button><button id="save" class="primary" ${n ? "" : "disabled"}>${icon("download")} Download CSV</button></div>`, true);
     function addRows() {
       const lines = plan.changes.slice(shown, shown + 50);
       $("changes").insertAdjacentHTML("beforeend", lines.map(({ r, c, from, to, reason }) =>
@@ -336,6 +336,7 @@
     }
     if (plan.changes.length) { addRows(); $("more").onclick = addRows; }
     $("back").onclick = () => $("dialog").close();
+    $("afterJson").onclick = () => download(Reports.json(plan.data, after), "application/json", ".cleaned.report.json");
     $("save").onclick = () => download(Medic.csv(plan.data), "text/csv;charset=utf-8", ".cleaned.csv");
   };
   $("report").onclick = () => {

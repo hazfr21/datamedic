@@ -18,6 +18,8 @@ jobs:
           node-version: 24
       - name: Check analysis, transformations and reports
         run: node --test tests/core.test.cjs
+      - name: Compare reports from the web app with Python
+        run: python3 tests/test_compare.py
       - name: Create independent XLSX fixtures
         run: |
           python3 -m venv .venv

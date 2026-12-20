@@ -50,6 +50,9 @@ async function main() {
     await page.click("#preview");
     await expectText(".stats", "180 → 174");
     await expectText(".stats", "29 → 15");
+    const updated = JSON.parse(await download("afterJson"));
+    assert.equal(updated.findings.length, 15);
+    assert.equal(updated.dataRows, 174);
     const cleaned = Medic.parse(await download("save"));
     assert.equal(cleaned.rows[1][2], "Books");
     assert.equal(cleaned.rows.length, 174);
