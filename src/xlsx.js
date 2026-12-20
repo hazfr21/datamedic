@@ -148,5 +148,81 @@ const Workbook = (() => {
     }
     return { sheets, sheet };
   }
-  return { open };
+  // Store text cells explicitly so identifiers, leading zeros and formula-like text
+  // retain their original meaning when opened in a spreadsheet application.
+  function encode(data) {
+    const office = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    const main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+    const mime = "application/vnd.openxmlformats-officedocument.spreadsheetml";
+    const rel = (type, target) =>
+      `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${office}/${type}" Target="${target}"/></Relationships>`;
+    const column = n => n > 26
+      ? column(Math.floor((n - 1) / 26)) + column((n - 1) % 26 + 1)
+      : String.fromCharCode(64 + n);
+    function xml(s) {
+      if (/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/.test(s)) {
+        throw Error("This file contains control characters Excel cannot display. Remove them and try again.");
+      }
+      return s.replace(/_x[0-9a-f]{4}_/gi, token => "_x005F_" + token.slice(1))
+        .replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll("\r", "&#13;");
+    }
+    const cols = data.names.map((_, c) => column(c + 1));
+    const rows = [data.header, ...data.rows].map((row, i) => {
+      const values = row.map((s, c) =>
+        `<c r="${cols[c]}${i + 1}" t="inlineStr"><is><t xml:space="preserve">${xml(s)}</t></is></c>`).join("");
+      return `<row r="${i + 1}">${values}</row>`;
+    }).join("");
+    return pack({
+      "[Content_Types].xml": `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+        <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+        <Default Extension="xml" ContentType="application/xml"/>
+        <Override PartName="/xl/workbook.xml" ContentType="${mime}.sheet.main+xml"/>
+        <Override PartName="/xl/worksheets/sheet1.xml" ContentType="${mime}.worksheet+xml"/></Types>`,
+      "_rels/.rels": rel("officeDocument", "xl/workbook.xml"),
+      "xl/workbook.xml": `<workbook xmlns="${main}" xmlns:r="${office}"><sheets><sheet name="Data" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+      "xl/_rels/workbook.xml.rels": rel("worksheet", "worksheets/sheet1.xml"),
+      "xl/worksheets/sheet1.xml": `<worksheet xmlns="${main}"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>
+        <cols><col min="1" max="${cols.length}" width="19" customWidth="1"/></cols>
+        <sheetData>${rows}</sheetData><autoFilter ref="A1:${cols.at(-1)}${data.rows.length + 1}"/></worksheet>`
+    });
+  }
+
+  // Five small ZIP entries using the STORE method. No remote libraries or macros.
+  function pack(parts) {
+    const encoder = new TextEncoder();
+    const local = [], directory = [];
+    let offset = 0, length = 0;
+    function header(size, signature) {
+      const view = new DataView(new ArrayBuffer(size));
+      view.setUint32(0, signature, true);
+      return view;
+    }
+    for (const [path, xml] of Object.entries(parts)) {
+      const name = encoder.encode(path);
+      const bytes = encoder.encode(xml);
+      const file = header(30, 0x04034b50);
+      file.setUint16(4, 20, true);
+      file.setUint16(12, 33, true); // DOS epoch, 1980-01-01.
+      file.setUint32(14, crc32(bytes), true);
+      file.setUint32(18, bytes.length, true);
+      file.setUint32(22, bytes.length, true);
+      file.setUint16(26, name.length, true);
+      const entry = header(46, 0x02014b50);
+      entry.setUint16(4, 20, true);
+      new Uint8Array(entry.buffer).set(new Uint8Array(file.buffer, 4, 26), 6);
+      entry.setUint32(42, offset, true);
+      local.push(file, name, bytes);
+      directory.push(entry, name);
+      offset += 30 + name.length + bytes.length;
+      length += 46 + name.length;
+    }
+    const end = header(22, 0x06054b50);
+    end.setUint16(8, directory.length / 2, true);
+    end.setUint16(10, directory.length / 2, true);
+    end.setUint32(12, length, true);
+    end.setUint32(16, offset, true);
+    return new Blob([...local, ...directory, end], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+  }
+
+  return { open, encode };
 })();

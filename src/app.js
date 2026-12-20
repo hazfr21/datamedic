@@ -14,6 +14,65 @@
   let data, check, source, view, filter, range, page, items, request = 0;
   const controls = ["trim", "dedupe", "empty"];
 
+  let savedTask = false, toolId = "check", outcome, currentPage = 0;
+  const catalog = Tools.catalog;
+  Tools.draw();
+  const setTitle = text => {
+    document.title = text + " · DataMedic";
+    window.scrollTo(0, 0);
+  };
+  function screen(name) {
+    for (const id of ["home", "picker", "loaded"]) $(id).hidden = name !== id;
+    $("allTools").hidden = name === "home";
+    $("open").hidden = name === "picker";
+    $("open").lastChild.textContent = name === "loaded" ? " New file" : " Open file";
+    $("example").hidden = name !== "home";
+    $("file").accept = catalog[toolId].accept || ".csv,.tsv,.xlsx";
+  }
+  function route() {
+    if (source && location.hash === "#" + toolId + "/review") return;
+    if (source && !discard()) {
+      history.pushState(null, "", "#" + toolId + "/review");
+      return;
+    }
+    request++;
+    $("dialog").close();
+    notify();
+    source = data = check = outcome = items = null;
+    edits.clear();
+    controls.forEach(id => { $(id).checked = false; });
+    $("filename").removeAttribute("title");
+    $("value").value = $("query").value = "";
+    for (const id of ["results", "output", "filename", "column", "sheet", "tiles", "body"]) $(id).replaceChildren();
+    const hash = location.hash.slice(1).split("/")[0];
+    const selected = Object.hasOwn(catalog, hash);
+    toolId = selected ? hash : "check";
+    if (!selected) {
+      screen("home");
+      document.querySelector('[data-group="all"]').click();
+      setTitle("Free spreadsheet tools");
+      return;
+    }
+    if (location.hash !== "#" + toolId) history.replaceState(null, "", "#" + toolId);
+    const tool = catalog[toolId];
+    $("art").innerHTML = Tools.image(toolId);
+    $("toolTitle").textContent = tool.title;
+    $("toolDescription").textContent = tool.description;
+    $("formats").textContent = (toolId === "csv" ? "XLSX" : toolId === "excel" ? "CSV or TSV" : "CSV, TSV or XLSX") + "  ·  Up to 5 MiB";
+    $("choose").lastElementChild.textContent = toolId === "csv" ? "Select Excel file" :
+      toolId === "excel" ? "Select CSV or TSV" : "Select file";
+    screen("picker");
+    setTitle(tool.title);
+  }
+  window.addEventListener("hashchange", route);
+  $("choose").onclick = () => $("file").click();
+  $("example").onclick = $("trial").onclick = () => sample();
+  $("audit").onclick = () => {
+    if (!discard()) return;
+    toolId = "check";
+    load({ data, formulas: source.formulas, missingCache: source.missingCache }, source);
+  };
+
   function notify(message = "") {
     $("notice").textContent = message;
     $("notice").hidden = !message;
@@ -41,7 +100,21 @@
   function load(result, origin) {
     data = result.data;
     check = Medic.audit(data);
-    source = origin;
+    source = { ...origin, formulas: result.formulas, missingCache: result.missingCache };
+    const full = toolId === "check";
+    const title = full ? "Data quality report" : catalog[toolId].title;
+    if (location.hash !== "#" + toolId + "/review") history.pushState(null, "", "#" + toolId + "/review");
+    screen("loaded");
+    setTitle(title);
+    $("workTitle").textContent = title;
+    $("full").hidden = $("report").hidden = !full;
+    $("task").hidden = $("audit").hidden = full;
+    $("tipAction").hidden = !full || !origin.demo;
+    $("value").value = "";
+    $("map").hidden = true;
+    $("review").setAttribute("aria-expanded", "false");
+    outcome = null;
+    $("body").replaceChildren();
     const { name, book, index, demo } = source;
     $("filename").textContent = name;
     $("filename").title = name;
@@ -54,30 +127,34 @@
       $("sheet").value = index;
     }
     notify(result.formulas ? `Using cached results for ${plural(result.formulas, "formula")}. ${count(result.missingCache)} without a saved result appear blank. CSV keeps values only.` : "");
-    $("tipTitle").textContent = demo ? "Try your own data" : "Working locally";
-    $("tipBody").textContent = demo ? "This example uses fictional orders. Drop a CSV, TSV or XLSX file anywhere to check yours." :
-      "The report covers the original table. Switching files or sheets clears the current plan.";
-    $("tipAction").textContent = demo ? "Download sample CSV ↓" : "Clear file and load sample";
-    $("tipAction").onclick = demo ? () => download(sampleCSV, "text/csv", ".csv") : () => {
-      if (discard()) sample();
-    };
+    $("tipAction").onclick = () => download(sampleCSV, "text/csv", ".csv");
+    resetPlan();
+    if (!full) return startTask();
     $("rate").textContent = clearRate(check, data.rows.length);
     $("result").textContent = count(check.clear) + " of " + plural(data.rows.length, "row") + " passed";
     $("progress").setAttribute("stroke-dasharray", (100 * check.clear / data.rows.length) + " 100");
     $("total").textContent = count(check.flags.length);
     rowMap();
-    resetPlan();
     switchView("flags");
   }
   function sample() {
     request++;
-    load({ data: Medic.parse(sampleCSV) }, { name: "store_orders.csv", demo: true });
+    const fromExcel = toolId === "csv";
+    const demo = Medic.parse(sampleCSV);
+    if (toolId === "blank") {
+      for (const i of [5, 19, 43]) demo.rows.splice(i, 0, demo.names.map(() => ""));
+    }
+    if (fromExcel) {
+      const file = new File([Workbook.encode(demo)], "store_orders.xlsx");
+      return read(file, null, 0, true);
+    }
+    load({ data: demo }, { name: "store_orders.csv", demo: true });
   }
   function discard() {
-    return !edits.size && !controls.some(id => $(id).checked) || confirm("Discard the current cleanup plan and switch datasets?");
+    return !source || (!edits.size && !controls.some(id => $(id).checked) && (!$("value").value || savedTask)) || confirm("Discard your changes and continue?");
   }
 
-  async function read(file, book = null, index = 0) {
+  async function read(file, book = null, index = 0, demo = false) {
     if (!file) return;
     const previous = source;
     if (source?.book) $("sheet").value = source.index;
@@ -87,6 +164,8 @@
     try {
       if (file.size > Medic.limits.bytes) throw Error("File exceeds 5 MiB. Split it into smaller tables.");
       if (!/\.(xlsx|csv|tsv)$/i.test(file.name)) throw Error("Choose a .csv, .tsv or .xlsx file. Save older .xls files as .xlsx first.");
+      if (toolId === "csv" && !/\.xlsx$/i.test(file.name)) throw Error("Choose an Excel workbook (.xlsx) for this tool.");
+      if (toolId === "excel" && !/\.(csv|tsv)$/i.test(file.name)) throw Error("Choose a CSV or TSV file for this tool.");
       let result;
       if (/\.xlsx$/i.test(file.name)) {
         const selecting = !!book;
@@ -110,11 +189,12 @@
         catch { throw Error("Cannot decode this file. Save it as UTF-8 CSV or TSV."); }
         result = { data: Medic.parse(text, /\.tsv$/i.test(file.name) ? "\t" : undefined) };
       }
-      if (token === request) load(result, { name: file.name, file, book, index });
+      if (token === request) load(result, { name: file.name, file, book, index, demo });
     } catch (err) {
       if (token !== request) return;
       const message = err.constructor === Error ? err.message : "Cannot open this spreadsheet. Try exporting it as UTF-8 CSV.";
-      notify(message + " Still showing " + previous.name + ".");
+      notify(message + (previous ? " Still showing " + previous.name + "." : ""));
+      $("notice").scrollIntoView({ block: "nearest" });
     }
   }
   $("sheet").onchange = () => read(source.file, source.book, Number($("sheet").value));
@@ -180,7 +260,10 @@
     $("tabs").scrollIntoView({ block: "nearest" });
     $("scroll").focus({ preventScroll: true });
   }
-  $("review").onclick = () => { switchView("flags"); focusTable(); };
+  $("review").onclick = () => {
+    $("map").hidden = !$("map").hidden;
+    $("review").setAttribute("aria-expanded", String(!$("map").hidden));
+  };
   function switchView(next, rows = null) {
     view = next;
     range = rows;
@@ -348,14 +431,84 @@
     $("html").onclick = () => download(Reports.html(data, check), "text/html;charset=utf-8", ".report.html");
     $("json").onclick = () => download(Reports.json(data, check), "application/json", ".report.json");
   };
-  $("guide").onclick = () => show("How it works", `<h3>1. Open a table</h3>
-    <p>Use UTF-8 CSV (comma or semicolon), TSV or an unencrypted XLSX worksheet. The first row contains headers. Maximum 5 MiB, 50,000 rows, 256 columns and 150,000 data cells. Files are processed here in memory.</p>
-    <h3>2. Inspect the flags</h3>
-    <p>The percentage counts rows with no findings. Each square takes the color of the first finding in its group. Select it to inspect those rows. Use arrow keys to move between squares.</p>
-    <p>Blanks include whitespace. Duplicates match every cell exactly. Formatting covers extra spaces and unusual numeric or date patterns. Outliers fall more than 1.5 interquartile ranges beyond the quartiles. Unusual values may be correct.</p>
-    <h3>3. Choose changes</h3>
-    <p>Edit individual cells using the pencil or open any row in Data preview. Option counts describe the original data. Preview runs your plan and checks the result again. Changing sheets or refreshing clears the plan.</p>
-    <h3>4. Download a copy</h3>
-    <p>CSV contains values only. Spreadsheet programs can reinterpret dates and leading zeros. Import identifier columns as text. Formula-like text is prefixed with an apostrophe. Export report always uses the original table.</p>`);
-  sample();
+  function startTask() {
+    $("fillOptions").hidden = toolId !== "fill" || !check.counts.missing;
+    $("column").replaceChildren();
+    if (!$("fillOptions").hidden) {
+      check.profiles.forEach((p, i) => {
+        if (p.missing) $("column").add(new Option(p.name + " (" + p.missing + " blank)", i));
+      });
+    }
+    previewTask();
+  }
+  function previewTask(apply = false) {
+    savedTask = false;
+    const fill = toolId === "fill" && check.counts.missing;
+    const choice = fill ? { column: Number($("column").value), value: apply ? $("value").value : "" } : null;
+    $("applyFill").disabled = !$("value").value.trim();
+    outcome = Tools.prepare(toolId, data, check, choice);
+    $("outcome").textContent = outcome.title;
+    $("hint").textContent = outcome.hint;
+    $("saveTask").hidden = !outcome.output?.rows.length;
+    $("saveTask").lastElementChild.textContent = outcome.label || "Download CSV";
+    $("safeguard").hidden = !outcome.guarded;
+    $("safeguard").textContent = outcome.guarded ?
+      "CSV export adds an apostrophe to " + plural(outcome.guarded, "formula-like field") + "." : "";
+    currentPage = 0;
+    showPage();
+  }
+  function showPage() {
+    const { length, columns, at } = outcome;
+    const first = currentPage * pageSize, end = Math.min(length, first + pageSize);
+    $("output").className = catalog[toolId].group === "convert" ? "" : "compact";
+    $("output").parentElement.hidden = $("shown").parentElement.hidden = !length;
+    $("output").parentElement.scrollLeft = 0;
+    const heading = columns.map(h => "<th>" + field(h) + "</th>").join("");
+    const rows = [];
+    for (let i = first; i < end; i++) {
+      rows.push("<tr>" + at(i).map((v, c) => "<td data-label=\"" + esc(columns[c]) + "\">" + display(String(v)) + "</td>").join("") + "</tr>");
+    }
+    $("output").innerHTML = "<thead><tr>" + heading + "</tr></thead><tbody>" + rows.join("") + "</tbody>";
+    $("shown").textContent = "Previewing " + count(first + 1) + "–" + count(end) + " of " + count(length);
+    $("earlier").disabled = !currentPage;
+    $("later").disabled = end === length;
+    $("pages").textContent = (currentPage + 1) + " / " + Math.ceil(length / pageSize);
+  }
+  $("earlier").onclick = () => { currentPage--; showPage(); };
+  $("later").onclick = () => { currentPage++; showPage(); };
+  $("column").onchange = () => previewTask();
+  $("value").oninput = () => {
+    $("applyFill").disabled = !$("value").value.trim();
+    if (outcome.output) previewTask();
+  };
+  $("value").onkeydown = e => { if (e.key === "Enter") $("applyFill").click(); };
+  $("applyFill").onclick = () => previewTask(true);
+  $("saveTask").onclick = () => {
+    try {
+      const excel = toolId === "excel";
+      const output = excel ? Workbook.encode(outcome.output) : Medic.csv(outcome.output);
+      download(output, excel ? output.type : "text/csv;charset=utf-8", outcome.suffix);
+      savedTask = true;
+      show("Download started", `<p>Your original file is unchanged. You can review the results again or start another task.</p>
+        <div class="actions"><button id="again">Review results</button><a class="primary" href="#home">All tools ${icon("arrow")}</a></div>`);
+      $("again").onclick = () => $("dialog").close();
+    } catch (error) {
+      show("Could not export", "<p>" + esc(error.message) + "</p>");
+    }
+  };
+
+  $("guide").onclick = () => show("How it works", `<h3>1. Choose a tool</h3>
+    <p>Pick one task or use Check spreadsheet for the full report. Try a sample to explore with fictional orders.</p>
+    <h3>2. Select a file</h3>
+    <p>Drop a UTF-8 CSV, TSV or unencrypted XLSX file onto the page. Use column names in the first row. For Excel, choose one worksheet.</p>
+    <h3>3. Review and download</h3>
+    <p>Check the preview, then save a new file. In a full check you can edit individual cells or combine cleanup options before downloading.</p>
+    <details><summary>What do the checks mean?</summary>
+      <p>The percentage counts rows without findings. The row map shows the first flag in each group. Duplicates must match exactly. Outliers fall more than 1.5 interquartile ranges beyond the quartiles. Check them before deciding whether to edit.</p>
+    </details>
+    <details><summary>File limits and privacy</summary>
+      <p>Files stay in this tab. Switching tools or reloading clears your work. Limits are 5 MiB, 50,000 data rows, 256 columns and 150,000 data cells. CSV files contain values only. Formula-like fields receive a leading apostrophe.</p>
+    </details>`);
+  $("helpLink").onclick = () => $("guide").click();
+  route();
 })();

@@ -28,4 +28,4 @@ jobs:
       - name: Exercise the browser and reopen downloads
         run: |
           npm install --ignore-scripts --no-save --no-package-lock playwright-core@1.62.1
-          CHROME_PATH="$(command -v google-chrome)" node tests/browser.cjs
+          PYTHON=.venv/bin/python CHROME_PATH="$(command -v google-chrome)" node tests/browser.cjs

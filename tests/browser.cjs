@@ -33,7 +33,108 @@ async function main() {
     };
 
     await page.goto(target);
+    assert.equal(await page.locator(".tool:visible").count(), 8);
+    assert.equal(await page.isVisible("#loaded"), false);
+    for (const [group, expected] of [["clean", 4], ["analyze", 2], ["convert", 2], ["all", 8]]) {
+      await page.click('[data-group="' + group + '"]');
+      assert.equal(await page.locator(".tool:visible").count(), expected);
+    }
+    const choose = async tool => {
+      if (!await page.isVisible("#home")) await page.click("#allTools");
+      await page.click('.tool[href="#' + tool + '"]');
+      await page.waitForSelector("#choose");
+      assert.equal(await page.isVisible("#loaded"), false);
+    };
+    const trial = async tool => {
+      await choose(tool);
+      await page.click("#trial");
+      await page.waitForSelector("#loaded");
+    };
+    const saveCSV = async () => {
+      const parsed = Medic.parse(await download("saveTask"));
+      await page.click("#again");
+      return parsed;
+    };
+    await choose("duplicates");
+    await page.goBack();
+    await page.waitForSelector("#home");
+    await trial("duplicates");
+    await expectText("#outcome", "6 duplicate rows");
+    const unique = await saveCSV();
+    assert.equal(unique.rows.length, 174);
+    assert.equal(Medic.audit(unique).counts.duplicate, 0);
+    await page.click("#audit");
     await expectText("#result", "151 of 180");
+    await trial("blank");
+    await expectText("#outcome", "3 empty rows");
+    assert.equal((await saveCSV()).rows.length, 180);
+    await trial("spaces");
+    assert.equal(Medic.audit(await saveCSV()).padded, 0);
+    await trial("outliers");
+    const outliers = await saveCSV();
+    assert.equal(outliers.rows.length, 4);
+    assert.equal(outliers.rows[0][4], "912.00");
+    await choose("fill");
+    await upload("customers.csv", "ID,Name,City\n001,,Kuching\n002,Mei,\n003, ,KL");
+    await page.waitForSelector("#fillOptions");
+    await page.fill("#value", "Unknown");
+    await page.click("#applyFill");
+    await expectText("#outcome", "2 cells to fill");
+    await page.fill("#value", "Other");
+    assert.equal(await page.isVisible("#saveTask"), false);
+    await page.click("#applyFill");
+    const filled = await saveCSV();
+    assert.equal(filled.rows[0][1], "Other");
+    assert.equal(filled.rows[1][2], "");
+    await choose("blank");
+    await upload("all-empty.csv", "x,y\n,\n,");
+    await expectText("#hint", "only headers");
+    assert.equal(await page.isVisible("#saveTask"), false);
+    await page.goBack();
+    await page.waitForSelector("#picker");
+    console.log("PASS  catalog, back navigation, targeted cleanups, single-column fill and outlier export");
+
+    await choose("excel");
+    await upload("wrong.xlsx", "x,y");
+    await expectText("#notice", "Choose a CSV or TSV");
+    const original = 'ID,Name,Note\n0001,李,=1+1\n0020,"A & B","<text>"\n0030,Test,"multi\nline"';
+    await upload("table.csv", original);
+    await expectText("#outcome", "workbook is ready");
+    const [workbook] = await Promise.all([page.waitForEvent("download"), page.click("#saveTask")]);
+    assert.equal(workbook.suggestedFilename(), "table.xlsx");
+    const book = await workbook.path();
+    const { execFileSync } = require("node:child_process");
+    execFileSync(process.env.PYTHON || "python3", ["-c", [
+      "from openpyxl import load_workbook",
+      "import sys",
+      "with open(sys.argv[1], 'rb') as downloaded:",
+      "    sheet = load_workbook(downloaded).active",
+      "assert sheet['A2'].value == '0001'",
+      "assert sheet['B2'].value == chr(26446)",
+      "assert sheet['C2'].data_type == 's' and sheet['C2'].value == '=1+1'",
+      "assert sheet['C3'].value == '<text>' and sheet['B3'].value == 'A & B'",
+      "assert sheet.auto_filter.ref == 'A1:C4' and sheet.freeze_panes == 'A2'",
+    ].join("\n"), book]);
+    await page.click("#again");
+    await choose("csv");
+    await upload("wrong.csv", "x,y");
+    await expectText("#notice", "Choose an Excel");
+    await page.setInputFiles("#file", {
+      name: "table.xlsx", mimeType: "application/octet-stream", buffer: await fs.readFile(book)
+    });
+    await expectText("#outcome", "CSV is ready");
+    const converted = await saveCSV();
+    assert.deepEqual(converted.rows, Medic.plan(Medic.parse(original), {}).data.rows);
+    await trial("csv");
+    await expectText("#outcome", "CSV is ready");
+    await trial("excel");
+    await expectText("#outcome", "workbook is ready");
+    console.log("PASS  Excel export reopened independently with openpyxl, text preservation and conversion back to CSV");
+
+    await page.click("#allTools");
+    await page.click("#example");
+    await expectText("#result", "151 of 180");
+    await page.click("#review");
     await page.click("#filters .outlier");
     assert.equal(await page.locator("#results tbody tr").count(), 4);
     await page.click("#tiles .missing");
@@ -118,7 +219,10 @@ async function main() {
     await page.click("#close");
     console.log("PASS  both Excel date systems, shared and inline strings, sparse sheets and formula caches");
 
-    await page.click("#tipAction");
+    await page.click("#allTools");
+    await page.click("#example");
+    await expectText("#result", "151 of 180");
+    await page.click("#review");
     for (const width of [1280, 920, 768, 390, 320]) {
       await page.setViewportSize({ width, height: 850 });
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
@@ -131,6 +235,23 @@ async function main() {
     await page.keyboard.press("ArrowRight");
     await page.keyboard.press("Enter");
     await expectText("#counter", "1 of 1");
+    await page.click("#allTools");
+    for (const width of [1280, 920, 768, 390, 320]) {
+      await page.setViewportSize({ width, height: 850 });
+      assert.equal(await page.locator(".tool:visible").count(), 8);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    }
+    await page.click('[href="#spaces"]');
+    await page.waitForSelector("#choose");
+    const dt = await page.evaluateHandle(() => {
+      const transfer = new DataTransfer();
+      transfer.items.add(new File(["City,Rate\n Shah Alam ,2"], "cities.csv"));
+      return transfer;
+    });
+    await page.dispatchEvent("body", "drop", { dataTransfer: dt });
+    await expectText("#outcome", "1 cell to trim");
+    assert.equal((await saveCSV()).rows[0][0], "Shah Alam");
+    await dt.dispose();
     assert.deepEqual(requests, []);
     console.log("PASS  responsive layout, keyboard controls and no HTTP requests");
 

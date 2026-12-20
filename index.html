@@ -4,15 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
-  <title>DataMedic — Spreadsheet quality checker</title>
+  <title>DataMedic — Free spreadsheet tools</title>
   <meta name="description" content="Find missing data, duplicates, formatting issues and unusual values in CSV or Excel files. Review changes and download a copy in your browser.">
-  <link rel="icon" href="icon.svg">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="icon" href="icon.svg?v=2">
+  <link rel="stylesheet" href="styles.css?v=2">
   <script defer src="src/core.js"></script>
-  <script defer src="src/xlsx.js"></script>
+  <script defer src="src/xlsx.js?v=2"></script>
   <script defer src="src/example.js"></script>
   <script defer src="src/reports.js"></script>
-  <script defer src="src/app.js"></script>
+  <script defer src="src/tools.js?v=2"></script>
+  <script defer src="src/app.js?v=2"></script>
 </head>
 <body>
   <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -37,91 +38,242 @@
     <symbol id="i-info" viewBox="0 0 24 24"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM12 11v5m0-9h.01"/></symbol>
     <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 2-6L3 9m0-6v6h6"/></symbol>
     <symbol id="i-search" viewBox="0 0 24 24"><path d="M17 10A7 7 0 1 1 3 10a7 7 0 1 1 14 0Zm-2 5 6 6"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></symbol>
+    <symbol id="i-sample" viewBox="0 0 24 24"><rect x="2.5" y="3.5" width="19" height="17" rx="3"/><path d="M3 9h18M3 15h18M9 10v10"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></symbol>
+    <symbol id="i-ext" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+  <symbol id="tool-check" viewBox="0 0 74 74">
+    <linearGradient id="check-paper" x2=".8" y2="1">
+      <stop stop-color="#589cff"/><stop offset="1" stop-color="#2666ee"/>
+    </linearGradient>
+    <g stroke-linecap="round" stroke-linejoin="round">
+      
+      <path d="M15 5h25l16 16v36a6 6 0 0 1-6 6H15a6 6 0 0 1-6-6V11a6 6 0 0 1 6-6Z" fill="url(#check-paper)"/>
+      <path d="M40 5v11a5 5 0 0 0 5 5h11" fill="white" opacity=".53"/>
+      <g stroke="white" stroke-width="2.3" fill="none" opacity=".96"><rect x="17" y="25" width="30" height="23" rx="2"/><path d="M18 33h28m-28 7h28M27 26v21m10-21v21"/></g>
+      <circle cx="49" cy="45" r="13.7" fill="#fff" stroke="#123f9d" stroke-width="4.5"/><path d="m59 55 10 10" stroke="#123f9d" stroke-width="6"/><path d="m43 45 4 4 8-9" stroke="#198c72" stroke-width="3.5" fill="none"/>
+    </g>
+  </symbol>
+  <symbol id="tool-duplicates" viewBox="0 0 74 74">
+    <linearGradient id="duplicates-paper" x2=".8" y2="1">
+      <stop stop-color="#b288ff"/><stop offset="1" stop-color="#8351ee"/>
+    </linearGradient>
+    <g stroke-linecap="round" stroke-linejoin="round">
+      <rect x="1" y="16" width="42" height="52" rx="5" fill="#6939d6" transform="rotate(-7 22 40)"/>
+      <path d="M15 5h25l16 16v36a6 6 0 0 1-6 6H15a6 6 0 0 1-6-6V11a6 6 0 0 1 6-6Z" fill="url(#duplicates-paper)"/>
+      <path d="M40 5v11a5 5 0 0 0 5 5h11" fill="white" opacity=".53"/>
+      <g stroke="white" stroke-width="2.3" fill="none" opacity=".96"><rect x="17" y="25" width="30" height="23" rx="2"/><path d="M18 33h28m-28 7h28M27 26v21m10-21v21"/></g>
+      <circle cx="56" cy="52" r="14" fill="#5222ad"/><path d="M50 52h12" stroke="white" stroke-width="4"/>
+    </g>
+  </symbol>
+  <symbol id="tool-fill" viewBox="0 0 74 74">
+    <linearGradient id="fill-paper" x2=".8" y2="1">
+      <stop stop-color="#ffba56"/><stop offset="1" stop-color="#ff872b"/>
+    </linearGradient>
+    <g stroke-linecap="round" stroke-linejoin="round">
+      
+      <path d="M15 5h25l16 16v36a6 6 0 0 1-6 6H15a6 6 0 0 1-6-6V11a6 6 0 0 1 6-6Z" fill="url(#fill-paper)"/>
+      <path d="M40 5v11a5 5 0 0 0 5 5h11" fill="white" opacity=".53"/>
+      <g stroke="white" stroke-width="2.3" fill="none" opacity=".96"><rect x="17" y="25" width="30" height="23" rx="2"/><path d="M18 33h28m-28 7h28M27 26v21m10-21v21"/></g>
+      <circle cx="55" cy="51" r="14.5" fill="#ae4c05"/><path d="M49 51h12m-6-6v12" stroke="white" stroke-width="3.8"/>
+    </g>
+  </symbol>
+  <symbol id="tool-spaces" viewBox="0 0 74 74">
+    <linearGradient id="spaces-paper" x2=".8" y2="1">
+      <stop stop-color="#2dd6c6"/><stop offset="1" stop-color="#00a59a"/>
+    </linearGradient>
+    <g stroke-linecap="round" stroke-linejoin="round">
+      
+      <path d="M15 5h25l16 16v36a6 6 0 0 1-6 6H15a6 6 0 0 1-6-6V11a6 6 0 0 1 6-6Z" fill="url(#spaces-paper)"/>
+      <path d="M40 5v11a5 5 0 0 0 5 5h11" fill="white" opacity=".53"/>
+      <path d="M20 21h17m-17 7h24m-24 7h20" stroke="white" stroke-width="3.4"/>
+      <path d="M8 45v17m51-17v17" stroke="#007269" stroke-width="4"/><path d="M3 53h21l-6-6m6 6-6 6m47-6H44l6-6m-6 6 6 6" stroke="#004f51" stroke-width="4" fill="none"/>
+    </g>
+  </symbol>
+  <symbol id="tool-blank" viewBox="0 0 74 74">
+    <linearGradient id="blank-paper" x2=".8" y2="1">
+      <stop stop-color="#ff8795"/><stop offset="1" stop-color="#f34463"/>
+    </linearGradient>
+    <g stroke-linecap="round" stroke-linejoin="round">
+      
+      <path d="M15 5h25l16 16v36a6 6 0 0 1-6 6H15a6 6 0 0 1-6-6V11a6 6 0 0 1 6-6Z" fill="url(#blank-paper)"/>
+      <path d="M40 5v11a5 5 0 0 0 5 5h11" fill="white" opacity=".53"/>
+      <g stroke="white" stroke-width="2.3" fill="none" opacity=".96"><rect x="17" y="25" width="30" height="23" rx="2"/><path d="M18 33h28m-28 7h28M27 26v21m10-21v21"/></g>
+      <path d="M2 39h59" stroke="#c41c40" stroke-width="8"/><path d="M7 39h49" stroke="#fff" stroke-dasharray="5 5" stroke-width="2"/><circle cx="56" cy="52" r="14" fill="#b7193d"/><path d="m51 47 10 10m0-10L51 57" stroke="white" stroke-width="3.8"/>
+    </g>
+  </symbol>
+  <symbol id="tool-outliers" viewBox="0 0 74 74">
+    <linearGradient id="outliers-paper" x2=".8" y2="1">
+      <stop stop-color="#7a8aff"/><stop offset="1" stop-color="#4e57df"/>
+    </linearGradient>
+    <g stroke-linecap="round" stroke-linejoin="round">
+      
+      <path d="M15 5h25l16 16v36a6 6 0 0 1-6 6H15a6 6 0 0 1-6-6V11a6 6 0 0 1 6-6Z" fill="url(#outliers-paper)"/>
+      <path d="M40 5v11a5 5 0 0 0 5 5h11" fill="white" opacity=".53"/>
+      <path d="M19 48v5m9-8v8m9-13v13m9-19v19" stroke="white" stroke-width="5"/><path d="M16 18h15" stroke="white" stroke-width="3"/>
+      <path d="m6 47 16-9 11 4 19-20 12 6" fill="none" stroke="#2a289e" stroke-width="3.7"/><circle cx="52" cy="22" r="7" fill="#ff6b51" stroke="#fff" stroke-width="3"/><circle cx="22" cy="38" r="3.5" fill="#2a289e"/>
+    </g>
+  </symbol>
+  <symbol id="tool-csv" viewBox="0 0 74 74">
+    <linearGradient id="csv-paper" x2=".8" y2="1">
+      <stop stop-color="#42cd8b"/><stop offset="1" stop-color="#12a163"/>
+    </linearGradient>
+    <g stroke-linecap="round" stroke-linejoin="round">
+      
+      <path d="M15 5h25l16 16v36a6 6 0 0 1-6 6H15a6 6 0 0 1-6-6V11a6 6 0 0 1 6-6Z" fill="url(#csv-paper)"/>
+      <path d="M40 5v11a5 5 0 0 0 5 5h11" fill="white" opacity=".53"/>
+      <path d="m17 24 14 18m0-18L17 42" stroke="white" stroke-width="4.5"/><path d="M36 26h11m-11 7h11m-11 7h11" stroke="white" stroke-width="2.7"/>
+      <rect x="26" y="44" width="45" height="22" rx="5" fill="#016441"/><text x="48.5" y="59.5" fill="#fff" font-weight="bold" font-size="13" text-anchor="middle" font-family="Arial, sans-serif">CSV</text>
+    </g>
+  </symbol>
+  <symbol id="tool-excel" viewBox="0 0 74 74">
+    <linearGradient id="excel-paper" x2=".8" y2="1">
+      <stop stop-color="#4ec7ff"/><stop offset="1" stop-color="#0986e1"/>
+    </linearGradient>
+    <g stroke-linecap="round" stroke-linejoin="round">
+      
+      <path d="M15 5h25l16 16v36a6 6 0 0 1-6 6H15a6 6 0 0 1-6-6V11a6 6 0 0 1 6-6Z" fill="url(#excel-paper)"/>
+      <path d="M40 5v11a5 5 0 0 0 5 5h11" fill="white" opacity=".53"/>
+      <text x="32" y="38" fill="white" font-family="Arial, sans-serif" font-weight="700" font-size="15" text-anchor="middle">CSV</text>
+      <rect x="26" y="44" width="45" height="22" rx="5" fill="#087645"/><text x="48.5" y="59.5" fill="#fff" font-weight="bold" font-size="13" text-anchor="middle" font-family="Arial, sans-serif">XLSX</text>
+    </g>
+  </symbol>
   </svg>
-  <header><nav class="wrap">
-    <div class="brand"><img src="icon.svg" width="36" height="36" alt="">DataMedic</div>
-    <div class="navlinks">
-      <span class="private"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg> Files stay on your device</span>
-      <button id="guide" class="text"><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg> How it works</button>
-      <a href="https://github.com/hazfr21/datamedic" target="_blank" rel="noopener noreferrer"><svg class="icon" aria-hidden="true"><use href="#i-code"/></svg> GitHub</a>
-    </div>
-  </nav></header>
-  <noscript>Enable JavaScript to check a spreadsheet in your browser.</noscript>
-  <main class="wrap">
-    <div class="top">
-      <div>
-        <h1>Data quality report</h1>
-        <div class="metadata"><span id="filename"></span><span class="badge" id="demo">Sample data</span>
-          <select id="sheet" aria-label="Worksheet" hidden></select><span id="size"></span>
-        </div>
-      </div>
-      <div class="actions">
-        <button id="report"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg> Export report</button>
+  <header>
+    <nav aria-label="Main navigation">
+      <a class="brand" href="#home" aria-label="DataMedic home"><img src="icon.svg?v=2" width="37" height="37" alt="">DataMedic</a>
+      <a id="allTools" href="#home" hidden><svg class="icon" aria-hidden="true"><use href="#i-grid"/></svg> All tools</a>
+      <div class="navlinks">
+        <button id="guide" class="text"><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg> How it works</button>
+        <button id="example" class="text"><svg class="icon" aria-hidden="true"><use href="#i-sample"/></svg> Try a sample</button>
         <button id="open" class="primary"><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg> Open file</button>
       </div>
-    </div>
+    </nav>
+  </header>
+  <noscript>Enable JavaScript to use DataMedic. Your files stay in this browser.</noscript>
+  <main class="wrap">
     <p role="status" id="notice" hidden></p>
-    <section class="overview" aria-label="Quality overview">
-      <div class="metric">
-        <svg viewBox="0 0 112 112" class="ring" aria-hidden="true">
-          <circle cx="56" cy="56" r="50"/>
-          <circle id="progress" cx="56" cy="56" r="50" pathLength="100" transform="rotate(-90 56 56)"/>
-        </svg>
-        <strong id="rate"></strong>
-        <div class="summary"><h2>Rows without flags</h2>
-          <p id="result"></p><button class="jump" id="review">Review findings <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+    <section id="home" aria-labelledby="headline">
+      <div class="intro">
+        <h1 id="headline">Spreadsheet tools made <span>simple<svg aria-hidden="true" viewBox="0 0 160 14" preserveAspectRatio="none"><path d="M4 11Q70-2 156 7" stroke="#f64c50" fill="none" stroke-width="5" stroke-linecap="round"/></svg></span></h1>
+        <p>Clean, check and convert your CSV and Excel files right in your browser.</p>
+      </div>
+      <div class="groups" aria-label="Filter tools" role="group">
+        <button data-group="all" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#i-grid"/></svg>All tools</button>
+        <button data-group="clean" aria-pressed="false">Clean up</button>
+        <button data-group="analyze" aria-pressed="false">Analyze</button>
+        <button data-group="convert" aria-pressed="false">Convert</button>
+      </div>
+      <div id="catalog"></div>
+      <p class="local"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg> Your files stay on your device.</p>
+    </section>
+    <section id="picker" hidden>
+      <div id="art"></div>
+      <h1 id="toolTitle"></h1>
+      <p id="toolDescription"></p>
+      <button id="choose" class="primary"><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg> <span>Select file</span></button>
+      <p class="dropText">or drop a file here</p>
+      <p class="formats" id="formats"></p>
+      <button class="text" id="trial"><svg class="icon" aria-hidden="true"><use href="#i-sample"/></svg> Try a sample file</button>
+      <p class="local"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg> Your files stay on your device.</p>
+    </section>
+    <section id="loaded" hidden>
+      <div class="top">
+        <div>
+          <h1 id="workTitle">Data quality report</h1>
+          <div class="metadata">
+            <span id="filename"></span><span class="badge" id="demo">Sample</span>
+            <select id="sheet" aria-label="Worksheet" hidden></select><span id="size"></span>
+          </div>
+        </div>
+        <div class="actions">
+          <button id="tipAction" class="text">Sample CSV</button>
+          <button id="report"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg> Export report</button>
+          <button id="audit" hidden><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg> Full check</button>
         </div>
       </div>
-      <div class="map">
-        <div class="maphead"><h2>Row map</h2><span id="scale"></span></div>
-        <div id="tiles" aria-label="Row groups"></div>
-        <div id="legend"></div>
+      <div class="panel" id="task" hidden>
+        <div class="taskHead">
+          <div><h2 id="outcome" aria-live="polite"></h2><p id="hint"></p></div>
+          <button id="saveTask" class="primary"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg> <span>Download CSV</span></button>
+        </div>
+        <div id="fillOptions" hidden>
+          <label>Column<select id="column"></select></label>
+          <label>Fill blanks with<input id="value" maxlength="80" placeholder="Enter a value"></label>
+          <button id="applyFill">Preview</button>
+        </div>
+        <p id="safeguard" hidden></p>
+        <div class="scroll" tabindex="0" aria-label="Output preview"><table id="output"></table></div>
+        <div class="pagination">
+          <span id="shown"></span>
+          <div><button id="earlier" aria-label="Previous results"><svg class="icon" aria-hidden="true"><use href="#i-prev"/></svg></button>
+            <span id="pages"></span><button id="later" aria-label="More results"><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></button></div>
+        </div>
+      </div>
+      <div id="full" hidden>
+        <div class="summary panel">
+          <div class="score">
+            <svg viewBox="0 0 112 112" class="ring" aria-hidden="true">
+              <circle cx="56" cy="56" r="50"/>
+              <circle id="progress" cx="56" cy="56" r="50" pathLength="100" transform="rotate(-90 56 56)"/>
+            </svg>
+            <strong id="rate"></strong>
+          </div>
+          <div><h2>Rows without flags</h2><p id="result"></p></div>
+          <button id="review" aria-expanded="false" aria-controls="map"><svg class="icon" aria-hidden="true"><use href="#i-grid"/></svg> Row map</button>
+          <div id="map" hidden>
+            <div class="maphead"><span id="scale"></span></div>
+            <div id="tiles" aria-label="Row groups"></div>
+            <div id="legend"></div>
+          </div>
+        </div>
+        <div class="workspace">
+          <section class="panel inspector" aria-label="Inspect dataset">
+            <div class="tabs" id="tabs">
+              <button data-view="flags" aria-pressed="true">Findings <span id="total"></span></button>
+              <button data-view="columns" aria-pressed="false">Columns</button>
+              <button data-view="rows" aria-pressed="false">Data preview</button>
+            </div>
+            <div id="tools">
+              <div id="filters"></div>
+              <label class="search" hidden><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input id="query" type="search" placeholder="Search all cells" aria-label="Search all cells"></label>
+              <button id="clearRange" hidden></button>
+            </div>
+            <div class="scroll" id="scroll" tabindex="0" aria-label="Results table"><table id="results"></table></div>
+            <div class="pagination">
+              <span id="counter" aria-live="polite"></span>
+              <div><button id="prev" aria-label="Previous page"><svg class="icon" aria-hidden="true"><use href="#i-prev"/></svg></button>
+              <span id="current"></span><button id="next" aria-label="Next page"><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></button></div>
+            </div>
+          </section>
+          <aside>
+            <section class="panel plan">
+              <div class="planhead"><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg><h2>Cleanup plan</h2><button id="reset" class="text">Reset</button></div>
+              <p>Choose what to fix in a new CSV.</p>
+              <div id="options">
+                <label><input type="checkbox" id="trim">Trim whitespace<span></span></label>
+                <label><input type="checkbox" id="dedupe">Remove duplicates<span></span></label>
+                <label><input type="checkbox" id="empty">Remove empty rows<span></span></label>
+              </div>
+              <p id="manual"></p>
+              <button id="preview" class="primary">Preview changes <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+              <small><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg> Your original file stays intact</small>
+            </section>
+          </aside>
+        </div>
       </div>
     </section>
-    <div class="workspace">
-      <section class="panel inspector" aria-label="Inspect dataset">
-        <div class="tabs" id="tabs">
-          <button data-view="flags" aria-pressed="true">Findings <span id="total"></span></button>
-          <button data-view="columns" aria-pressed="false">Columns</button>
-          <button data-view="rows" aria-pressed="false">Data preview</button>
-        </div>
-        <div id="tools">
-          <div id="filters"></div>
-          <label class="search" hidden><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input id="query" type="search" placeholder="Search all cells" aria-label="Search all cells"></label>
-          <button id="clearRange" hidden></button>
-        </div>
-        <div class="scroll" id="scroll" tabindex="0" aria-label="Results table"><table id="results"></table></div>
-        <div class="pagination">
-          <span id="counter" aria-live="polite"></span>
-          <div><button id="prev" aria-label="Previous page"><svg class="icon" aria-hidden="true"><use href="#i-prev"/></svg></button>
-          <span id="current"></span><button id="next" aria-label="Next page"><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></button></div>
-        </div>
-      </section>
-      <aside>
-        <section class="panel plan">
-          <div class="planhead"><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg><h2>Cleanup plan</h2><button id="reset" class="text">Reset</button></div>
-          <p>Choose what to fix in a new CSV.</p>
-          <div id="options">
-            <label><input type="checkbox" id="trim">Trim whitespace<span></span></label>
-            <label><input type="checkbox" id="dedupe">Remove duplicates<span></span></label>
-            <label><input type="checkbox" id="empty">Remove empty rows<span></span></label>
-          </div>
-          <p id="manual"></p>
-          <button id="preview" class="primary">Preview changes <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
-          <small><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg> Your original file stays intact</small>
-        </section>
-        <section class="tip">
-          <svg class="icon" aria-hidden="true"><use href="#i-info"/></svg><div><h3 id="tipTitle"></h3><p id="tipBody"></p><button id="tipAction" class="text"></button></div>
-        </section>
-      </aside>
-    </div>
-    <footer><span>DataMedic &nbsp; / &nbsp; v1.0</span><span>CSV · TSV · XLSX &nbsp; / &nbsp; 5 MiB max</span></footer>
+    <footer>
+      <span>DataMedic</span>
+      <button class="text" id="helpLink">How it works</button>
+      <a href="https://github.com/hazfr21/datamedic" target="_blank" rel="noopener noreferrer">GitHub <svg class="icon" aria-hidden="true"><use href="#i-ext"/></svg></a>
+    </footer>
   </main>
   <dialog id="dialog" aria-labelledby="title">
     <div class="dialoghead"><h2 id="title"></h2><button id="close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
     <div id="body"></div>
   </dialog>
   <input type="file" id="file" accept=".csv,.tsv,.xlsx" hidden>
-  <div id="drop" hidden>Drop your spreadsheet to check it</div>
+  <div id="drop" hidden>Drop a spreadsheet here</div>
 </body>
 </html>
