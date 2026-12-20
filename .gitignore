@@ -1,0 +1,15 @@
+# Private inputs and local exports
+*.xlsx
+*.xls
+*.csv
+*.tsv
+*.report.html
+*.report.json
+!examples/*.csv
+
+# Development
+node_modules/
+__pycache__/
+.env*
+.DS_Store
+test-results/
