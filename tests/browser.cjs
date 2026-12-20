@@ -236,6 +236,8 @@ async function main() {
     await page.keyboard.press("Enter");
     await expectText("#counter", "1 of 1");
     await page.click("#allTools");
+    // Navigation completes in the hashchange handler, after the click returns.
+    await page.waitForSelector("#catalog .tool", { state: "visible" });
     for (const width of [1280, 920, 768, 390, 320]) {
       await page.setViewportSize({ width, height: 850 });
       assert.equal(await page.locator(".tool:visible").count(), 8);
