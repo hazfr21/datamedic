@@ -1,0 +1,29 @@
+name: Checks
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Check analysis, transformations and reports
+        run: node --test tests/core.test.cjs
+      - name: Create independent XLSX fixtures
+        run: |
+          python3 -m venv .venv
+          .venv/bin/python -m pip install openpyxl==3.1.5 XlsxWriter==3.2.9
+          .venv/bin/python tests/workbooks.py
+      - name: Exercise the browser and reopen downloads
+        run: |
+          npm install --ignore-scripts --no-save --no-package-lock playwright-core@1.62.1
+          CHROME_PATH="$(command -v google-chrome)" node tests/browser.cjs
