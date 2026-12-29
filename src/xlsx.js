@@ -7,7 +7,13 @@ const Workbook = (() => {
   const invalid = message => { throw new Error(message || "Cannot read this workbook. Try exporting the sheet as CSV."); };
   const all = (node, tag) => Array.from(node.getElementsByTagNameNS("*", tag));
   const first = (node, tag) => node.getElementsByTagNameNS("*", tag)[0];
-  const text = node => all(node, "t").filter(t => t.parentNode.localName !== "rPh").map(t => t.textContent).join("");
+  function text(node) {
+    // Decode each run once so _x005F_x000D_ stays literal and _x000D_ becomes a carriage return.
+    return all(node, "t").filter(t => t.parentNode.localName !== "rPh")
+      .map(t => t.textContent.replace(/_x005[Ff]_([xX][0-9a-fA-F]{4}_)|_x000[Dd]_/g,
+        (_, literal) => literal ? "_" + literal : "\r"))
+      .join("");
+  }
 
   function archive(buffer) {
     const view = new DataView(buffer);

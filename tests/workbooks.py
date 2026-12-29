@@ -20,6 +20,7 @@ def shared_strings() -> None:
         sheet.write_datetime(1, 2, datetime(2026, 7, 13), date_style)
         sheet.write_boolean(1, 3, True)
         sheet.write_formula(1, 4, "=6*7", None, 42)
+        sheet.write_string(3, 0, "Line 1\r\nLine 2 _x000D_")
         sheet.write_string(3, 1, "Penang")
 
 

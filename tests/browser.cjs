@@ -97,7 +97,12 @@ async function main() {
     await choose("excel");
     await upload("wrong.xlsx", "x,y");
     await expectText("#notice", "Choose a CSV or TSV");
-    const original = '=ID,Note,Note,\n0001,李,=1+1,A\n0020,"A & B","<text>",B\n0030,Test,"multi\nline",C';
+    const original = [
+      "=ID,Note,Note,",
+      "0001,李,=1+1,_x0041_",
+      '0020,"A & B","<text>",_x000D_',
+      '0030,Test,"multi\nline",_x005F_x000D_',
+    ].join("\n");
     await upload("table.csv", original);
     await expectText("#outcome", "workbook is ready");
     const headers = page.locator("#output thead th");
@@ -211,6 +216,7 @@ async function main() {
     assert.deepEqual(sales.rows[0], ["0012", "Melaka", "2026-07-13", "TRUE", "42"]);
     assert.deepEqual(sales.rows[1], ["", "", "", "", ""]);
     assert.equal(sales.rows[2][1], "Penang");
+    assert.equal(sales.rows[2][0], "Line 1\r\nLine 2 _x000D_");
     await page.click("#close");
     await page.selectOption("#sheet", "0");
     await expectText("#notice", "header row");
