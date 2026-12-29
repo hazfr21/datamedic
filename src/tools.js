@@ -69,7 +69,7 @@ const Tools = (() => {
     const number = (n, singular, plural = singular + "s") =>
       n.toLocaleString("en-US") + " " + (n === 1 ? singular : plural);
     const lines = (source, title, hint, suffix) => ({
-      title, hint, suffix, columns: ["Row", ...data.names], length: source.rows.length,
+      title, hint, suffix, columns: ["Row", ...source.header], length: source.rows.length,
       at: i => [i + 2, ...source.rows[i]]
     });
     if (id === "excel") {

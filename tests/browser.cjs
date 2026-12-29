@@ -97,9 +97,16 @@ async function main() {
     await choose("excel");
     await upload("wrong.xlsx", "x,y");
     await expectText("#notice", "Choose a CSV or TSV");
-    const original = 'ID,Name,Note\n0001,李,=1+1\n0020,"A & B","<text>"\n0030,Test,"multi\nline"';
+    const original = [
+      "=ID,Note,Note,",
+      "0001,李,=1+1,_x0041_",
+      '0020,"A & B","<text>",_x000D_',
+      '0030,Test,"multi\nline",_x005F_x000D_',
+    ].join("\n");
     await upload("table.csv", original);
     await expectText("#outcome", "workbook is ready");
+    const headers = page.locator("#output thead th");
+    assert.deepEqual(await headers.allTextContents(), ["Row", "=ID", "Note", "Note", ""]);
     const [workbook] = await Promise.all([page.waitForEvent("download"), page.click("#saveTask")]);
     assert.equal(workbook.suggestedFilename(), "table.xlsx");
     const book = await workbook.path();
@@ -109,11 +116,12 @@ async function main() {
       "import sys",
       "with open(sys.argv[1], 'rb') as downloaded:",
       "    sheet = load_workbook(downloaded).active",
+      "assert [cell.value for cell in sheet[1]] == ['=ID', 'Note', 'Note', '']",
       "assert sheet['A2'].value == '0001'",
       "assert sheet['B2'].value == chr(26446)",
       "assert sheet['C2'].data_type == 's' and sheet['C2'].value == '=1+1'",
       "assert sheet['C3'].value == '<text>' and sheet['B3'].value == 'A & B'",
-      "assert sheet.auto_filter.ref == 'A1:C4' and sheet.freeze_panes == 'A2'",
+      "assert sheet.auto_filter.ref == 'A1:D4' and sheet.freeze_panes == 'A2'",
     ].join("\n"), book]);
     await page.click("#again");
     await choose("csv");
@@ -124,6 +132,8 @@ async function main() {
     });
     await expectText("#outcome", "CSV is ready");
     const converted = await saveCSV();
+    assert.deepEqual(converted.header, ["'=ID", "Note", "Note", ""]);
+    assert.deepEqual(await headers.allTextContents(), ["Row", ...converted.header]);
     assert.deepEqual(converted.rows, Medic.plan(Medic.parse(original), {}).data.rows);
     await trial("csv");
     await expectText("#outcome", "CSV is ready");
@@ -206,6 +216,7 @@ async function main() {
     assert.deepEqual(sales.rows[0], ["0012", "Melaka", "2026-07-13", "TRUE", "42"]);
     assert.deepEqual(sales.rows[1], ["", "", "", "", ""]);
     assert.equal(sales.rows[2][1], "Penang");
+    assert.equal(sales.rows[2][0], "Line 1\r\nLine 2 _x000D_");
     await page.click("#close");
     await page.selectOption("#sheet", "0");
     await expectText("#notice", "header row");
