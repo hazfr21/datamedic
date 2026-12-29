@@ -3,10 +3,29 @@
 
 const Workbook = (() => {
   const maxPart = 12 * 1024 * 1024;
+  // A small ZIP can expand into millions of tiny XML nodes. These bounds leave
+  // room for large sheets with rich text and for shared strings across sheets.
+  const maxMarkup = 1250000;
+  const maxSharedEntries = 375000;
+  const maxAttributes = 750000;
+  const maxStructure = 1500000;
   const decode = bytes => new TextDecoder("utf-8", { fatal: true }).decode(bytes);
   const invalid = message => { throw new Error(message || "Cannot read this workbook. Try exporting the sheet as CSV."); };
   const all = (node, tag) => Array.from(node.getElementsByTagNameNS("*", tag));
   const first = (node, tag) => node.getElementsByTagNameNS("*", tag)[0];
+  function sharedEntry(xml, at) {
+    if (xml[at + 1] === "!" || xml[at + 1] === "?") return false;
+    let local = at + 1;
+    for (let end = local; end < xml.length; end++) {
+      const ch = xml[end];
+      if (ch === ":") local = end + 1;
+      else if (ch === "<") return false;
+      else if (ch === "/" || ch === ">" || ch === " " || ch === "\t" || ch === "\r" || ch === "\n") {
+        return end - local === 2 && xml[local] === "s" && xml[local + 1] === "i";
+      }
+    }
+    return false;
+  }
   function text(node) {
     // Decode each run once so _x005F_x000D_ stays literal and _x000D_ becomes a carriage return.
     return all(node, "t").filter(t => t.parentNode.localName !== "rPh")
@@ -23,6 +42,7 @@ const Workbook = (() => {
     while (end >= Math.max(0, buffer.byteLength - 65557) && u32(end) !== 0x06054b50) end--;
     if (end < Math.max(0, buffer.byteLength - 65557)) invalid("Choose an unencrypted .xlsx file or a UTF-8 CSV.");
     const files = new Map(), count = u16(end + 10);
+    let commonMarkup = 0, commonAttributes = 0;
     if (count > 1500) invalid("This workbook has too many parts. Export one sheet as CSV.");
     let offset = u32(end + 16);
     for (let i = 0; i < count; i++) {
@@ -35,7 +55,7 @@ const Workbook = (() => {
       offset += 46 + len + u16(offset + 30) + u16(offset + 32);
     }
 
-    return async (path, optional = false) => {
+    return async (path, optional = false, sheet = false) => {
       const part = files.get(path);
       if (!part && optional) return null;
       if (!part || part.start + 30 > end || u32(part.start) !== 0x04034b50) invalid();
@@ -60,6 +80,51 @@ const Workbook = (() => {
       if (crc32(bytes) !== part.crc) invalid("The workbook failed its integrity check. Export a new copy.");
       const xml = decode(bytes);
       if (/<!DOCTYPE|<!ENTITY/i.test(xml)) invalid();
+      // Count markup markers before DOMParser allocates nodes. Keep shared
+      // workbook parts in the budget, but replace the sheet portion when a
+      // different worksheet is selected.
+      let markup = 0, entries = 0, attributes = 0;
+      const checkBudget = () => {
+        if (markup + commonMarkup > maxMarkup || attributes + commonAttributes > maxAttributes ||
+            markup + commonMarkup + attributes + commonAttributes > maxStructure) {
+          invalid("This workbook has too much XML markup. Export one sheet as CSV.");
+        }
+      };
+      for (let at = xml.indexOf("<"); at !== -1;) {
+        const end = xml.startsWith("<!--", at) ? "-->" :
+          xml.startsWith("<![CDATA[", at) ? "]]>" : xml.startsWith("<?", at) ? "?>" : "";
+        if (end) {
+          const closing = xml.indexOf(end, at + 2);
+          if (closing < 0) invalid();
+          markup++;
+          checkBudget();
+          at = xml.indexOf("<", closing + end.length);
+          continue;
+        }
+        if (xml[at + 1] === "/") {
+          const closing = xml.indexOf(">", at + 2);
+          if (closing < 0) invalid();
+          at = xml.indexOf("<", closing + 1);
+          continue;
+        }
+        markup++;
+        checkBudget();
+        if (path === "xl/sharedStrings.xml" && sharedEntry(xml, at) && ++entries > maxSharedEntries) {
+          invalid("This workbook has too much XML markup. Export one sheet as CSV.");
+        }
+        let quote = "", closing = at + 1;
+        for (; closing < xml.length; closing++) {
+          const ch = xml[closing];
+          if (ch === "<") invalid();
+          if (quote) { if (ch === quote) quote = ""; }
+          else if (ch === '"' || ch === "'") quote = ch;
+          else if (ch === "=") { attributes++; checkBudget(); }
+          else if (ch === ">") break;
+        }
+        if (closing === xml.length) invalid();
+        at = xml.indexOf("<", closing + 1);
+      }
+      if (!sheet) { commonMarkup += markup; commonAttributes += attributes; }
       const doc = new DOMParser().parseFromString(xml, "application/xml");
       if (first(doc, "parsererror")) invalid();
       return doc;
@@ -118,7 +183,7 @@ const Workbook = (() => {
     const formats = styles(await read("xl/styles.xml", true));
 
     async function sheet(index) {
-      const doc = await read(sheets[index].path);
+      const doc = await read(sheets[index].path, false, true);
       const sparse = [];
       let width = 0, formulas = 0, missingCache = 0, characters = 0;
       for (const cell of all(doc, "c")) {
