@@ -204,6 +204,12 @@ async function main() {
     await expectText("#notice", "5 MiB");
     await upload("bad.xlsx", "not a spreadsheet");
     await expectText("#notice", "unencrypted");
+    for (const name of ["xml-flood.xlsx", "xml-prefix-flood.xlsx", "xml-split-flood.xlsx",
+      "xml-attribute-flood.xlsx", "xml-attribute-spread.xlsx", "xml-combined-flood.xlsx"]) {
+      await page.setInputFiles("#file", path.join(__dirname, name));
+      await expectText("#notice", "too much XML markup");
+      await expectText("#filename", "small.tsv");
+    }
     console.log("PASS  unsupported input, oversized files, safe rendering and CSV guards");
 
     await page.setInputFiles("#file", path.join(__dirname, "orders.xlsx"));
@@ -229,6 +235,22 @@ async function main() {
     assert.deepEqual(inline.rows[0], ["0001", "Kuching", "2024-02-29T00:00:00", "FALSE", ""]);
     await page.click("#close");
     console.log("PASS  both Excel date systems, shared and inline strings, sparse sheets and formula caches");
+
+    const directOpen = async name => {
+      const encoded = (await fs.readFile(path.join(__dirname, name))).toString("base64");
+      return page.evaluate(async bytes => {
+        const binary = atob(bytes);
+        const buffer = Uint8Array.from(binary, character => character.charCodeAt(0)).buffer;
+        const workbook = await Workbook.open(buffer);
+        const data = (await workbook.sheet(0)).data;
+        return { rows: data.rows.length, first: data.rows[0][0] };
+      }, encoded);
+    };
+    assert.deepEqual(await directOpen("xml-literal-markers.xlsx"), { rows: 1, first: "Value" });
+    assert.deepEqual(await directOpen("xml-attribute-value.xlsx"), { rows: 1, first: "Value" });
+    assert.equal((await directOpen("rich-text-limit.xlsx")).rows, 41_666);
+    assert.deepEqual(await directOpen("attribute-limit.xlsx"), { rows: 50_000, first: "x" });
+    console.log("PASS  literal XML text and large sheets remain readable");
 
     await page.click("#allTools");
     await page.click("#example");

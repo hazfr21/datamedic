@@ -68,7 +68,7 @@ Add `--fail-on-drop` to return exit code 1 if the clear-row fraction falls. Inva
 ## File formats and limits
 
 - UTF-8 CSV with comma or semicolon delimiters, TSV and unencrypted XLSX. CSV records must have a consistent field count. Quote delimiters and embedded newlines. Decimal points are supported for numeric inference.
-- Up to 5 MiB per file, 50,000 data rows, 256 columns, 150,000 data cells and 32,767 characters per input cell. The workbook reader also limits expanded XML parts and cell text to 12 MiB each.
+- Up to 5 MiB per file, 50,000 data rows, 256 columns, 150,000 data cells and 32,767 characters per input cell. The workbook reader also limits expanded XML parts and cell text to 12 MiB each and rejects excessive XML structure.
 - XLSX support covers ordinary rectangular tables, shared or inline strings, common date formats, booleans and cached formula results. It requires browser support for raw DEFLATE. Formulas never run. Missing cached values appear blank. Formatted display values, merged headers, charts and macros are outside the reader's scope.
 - **CSV to Excel** outputs an uncompressed XLSX with one worksheet, a frozen header and filters. Cells are explicitly stored as text to preserve codes and avoid running formulas. Convert numeric columns to numbers in Excel before doing arithmetic. The exported workbook can exceed the input size limit.
 - CSV export contains values only. Formula-like text receives a leading apostrophe, shown in the preview. Spreadsheet programs can reinterpret dates and identifiers. Import codes as text when leading zeros matter.
